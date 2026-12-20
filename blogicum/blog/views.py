@@ -25,7 +25,7 @@ def get_posts():
         Post.objects
         .select_related('author', 'category', 'location')
         .annotate(comment_count=Count('comments'))
-        .order_by('-pub_date', '-pk')
+        .order_by('-pub_date')
     )
 
 
