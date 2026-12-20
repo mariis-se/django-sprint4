@@ -84,6 +84,7 @@ class Post(PublishedAndCreatedAt):
         on_delete=models.SET_NULL,
         verbose_name='Местоположение'
     )
+
     category = models.ForeignKey(
         # Надо исправить:
         # По ТЗ тут blank=True не нужен.
@@ -91,15 +92,13 @@ class Post(PublishedAndCreatedAt):
         on_delete=models.SET_NULL,
         verbose_name='Категория'
     )
+    image = models.ImageField(
+        verbose_name='Изображение',
+        upload_to='post_images/',
+        blank=True,
+    )
 
-    # Надо исправить:
-    # Так как у поста, мы переопределяем сортировку, то наследовать
-    # мету от родителя не нужно.
     class Meta:
-        # Можно лучше:
-        # Можно сделать один в мете related_name по умолчанию
-        # https://docs.djangoproject.com/en/4.2/ref/models/options/#django.db.models.Options.default_related_name
-        # тогда он создастся автоматически для всех полей отношения.
         default_related_name = 'posts'
         verbose_name = 'публикация'
         verbose_name_plural = 'Публикации'
@@ -109,3 +108,32 @@ class Post(PublishedAndCreatedAt):
 
     def __str__(self) -> str:
         return self.title[:STR_LENGTH]
+
+
+class Comment(models.Model):
+    text = models.TextField(
+        verbose_name='Текст комментария',
+    )
+    post = models.ForeignKey(
+        Post,
+        on_delete=models.CASCADE,
+        related_name='comments',
+        verbose_name='Публикация',
+    )
+    author = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        verbose_name='Автор комментария',
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Добавлено',
+    )
+
+    class Meta:
+        verbose_name = 'комментарий'
+        verbose_name_plural = 'Комментарии'
+        ordering = ('created_at',)
+
+    def __str__(self):
+        return self.text[:50]

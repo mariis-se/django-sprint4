@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.models import Group
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import Category, Location, Post, User
+from .models import Category, Comment, Location, Post, User
 
 admin.site.unregister(User)
 
@@ -77,3 +77,4 @@ admin.site.unregister(Group)
 
 # Надо исправить:
 # Все (Category, Location, Post) модели должны быть зарегистрированы.
+admin.site.register(Comment)
