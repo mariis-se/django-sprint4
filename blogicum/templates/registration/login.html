@@ -23,7 +23,10 @@
       <div class="card-body">
         <form method="post" action="{% url 'login' %}">
           {% csrf_token %}
-          {% bootstrap_form form %}
+          {% bootstrap_form_errors form type='all' %}
+          {% for field in form %}
+            {% bootstrap_field field server_side_validation=False %}
+          {% endfor %}
           <input type="hidden" name="next" value="{{ next }}">
           {% bootstrap_button button_type="submit" content="Войти" %}
         </form>

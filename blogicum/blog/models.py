@@ -7,90 +7,74 @@ from core.models import PublishedAndCreatedAt
 User = get_user_model()
 
 
-# Надо исправить:
-# В теории рассказывают про абстрактные модели, так что студенты знают,
-# что это и мы требуем от них реализацию.
 class Category(PublishedAndCreatedAt):
-    # Надо исправить:
-    # Все магические числа выносим в константы (не файл settings.py).
-    title = models.CharField('Заголовок', max_length=FIELDS_MAX_LENGTH)
-    # Надо исправить:
-    # Для всех полей нужны verbose_name на русском языке.
+    title = models.CharField(
+        'Заголовок',
+        max_length=FIELDS_MAX_LENGTH,
+    )
     description = models.TextField('Описание')
     slug = models.SlugField(
         'Идентификатор',
-        # Надо исправить:
-        # Для полей is_published и slug нужен help_text на русском.
         help_text='Идентификатор страницы для URL; разрешены символы '
                   'латиницы, цифры, дефис и подчёркивание.',
-        unique=True
+        unique=True,
     )
 
-    # Надо исправить:
-    # Не забываем наследовать мету от меты родителя,
-    # если у нас есть сортировка в мете родителя.
     class Meta(PublishedAndCreatedAt.Meta):
-        # Надо исправить:
-        # Для всех моделей нужны verbose_name и verbose_name_plural
-        # на русском языке.
         verbose_name = 'категория'
         verbose_name_plural = 'Категории'
+        ordering = ('title',)
 
-    # Можно лучше:
-    # Так как длина этого поля может быть большой, лучше его срезать
-    # и так же убрать срез в константу.
-    def __str__(self) -> str:
+    def __str__(self):
         return self.title[:STR_LENGTH]
 
 
 class Location(PublishedAndCreatedAt):
-    name = models.CharField('Название места', max_length=FIELDS_MAX_LENGTH)
+    name = models.CharField(
+        'Название места',
+        max_length=FIELDS_MAX_LENGTH,
+    )
 
     class Meta(PublishedAndCreatedAt.Meta):
         verbose_name = 'местоположение'
         verbose_name_plural = 'Местоположения'
+        ordering = ('name',)
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self.name[:STR_LENGTH]
 
 
 class Post(PublishedAndCreatedAt):
-    title = models.CharField('Заголовок', max_length=FIELDS_MAX_LENGTH)
+    title = models.CharField(
+        'Заголовок',
+        max_length=FIELDS_MAX_LENGTH,
+    )
     text = models.TextField('Текст')
     pub_date = models.DateTimeField(
         'Дата и время публикации',
-        # Надо исправить:
-        # Для поля pub_date нужен help_text на русском.
         help_text='Если установить дату и время в будущем — '
-                  'можно делать отложенные публикации.'
+                  'можно делать отложенные публикации.',
     )
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         verbose_name='Автор публикации',
-        # related_name='posts',
-        # Можно лучше:
-        # Для автора, местоположения и категории нужно поле связи с
-        # постами - related_name.
-        # https://docs.djangoproject.com/en/4.2/ref/models/fields/#django.db.models.ForeignKey.related_query_name
+        related_name='posts',
     )
     location = models.ForeignKey(
         Location,
-        # Надо исправить:
-        # По ТЗ это поле не обязательное, поэтому ставим blank=True
-        blank=True, null=True,
-        # Надо исправить:
-        # По ТЗ on_delete должен быть равен SET_NULL
+        blank=True,
+        null=True,
         on_delete=models.SET_NULL,
-        verbose_name='Местоположение'
+        related_name='posts',
+        verbose_name='Местоположение',
     )
-
     category = models.ForeignKey(
-        # Надо исправить:
-        # По ТЗ тут blank=True не нужен.
-        Category, null=True,
+        Category,
+        null=True,
         on_delete=models.SET_NULL,
-        verbose_name='Категория'
+        related_name='posts',
+        verbose_name='Категория',
     )
     image = models.ImageField(
         verbose_name='Изображение',
@@ -99,14 +83,11 @@ class Post(PublishedAndCreatedAt):
     )
 
     class Meta:
-        default_related_name = 'posts'
         verbose_name = 'публикация'
         verbose_name_plural = 'Публикации'
-        # Надо исправить:
-        # Убираем сортировку из вью в модель.
-        ordering = ('-pub_date', )
+        ordering = ('-pub_date',)
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self.title[:STR_LENGTH]
 
 
@@ -123,6 +104,7 @@ class Comment(models.Model):
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
+        related_name='comments',
         verbose_name='Автор комментария',
     )
     created_at = models.DateTimeField(
@@ -136,4 +118,4 @@ class Comment(models.Model):
         ordering = ('created_at',)
 
     def __str__(self):
-        return self.text[:50]
+        return self.text[:STR_LENGTH]

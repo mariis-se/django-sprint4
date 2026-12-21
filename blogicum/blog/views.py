@@ -1,15 +1,15 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.constants import POSTS_PER_PAGE
+
 from .forms import CommentForm, PostForm, UserEditForm
-from .models import Category, Comment, Post, User
-
-
-POSTS_PER_PAGE = 10
+from .models import Category, Post, User
 
 
 def publication_filter():
@@ -20,9 +20,9 @@ def publication_filter():
     )
 
 
-def get_posts():
+def get_posts(posts):
     return (
-        Post.objects
+        posts
         .select_related('author', 'category', 'location')
         .annotate(comment_count=Count('comments'))
         .order_by('-pub_date')
@@ -35,7 +35,7 @@ def visible_posts(user):
     if user.is_authenticated:
         condition |= Q(author=user)
 
-    return get_posts().filter(condition)
+    return get_posts(Post.objects).filter(condition)
 
 
 def paginate_posts(request, posts):
@@ -44,7 +44,7 @@ def paginate_posts(request, posts):
 
 
 def index(request):
-    posts = get_posts().filter(publication_filter())
+    posts = get_posts(Post.objects).filter(publication_filter())
     context = {
         'page_obj': paginate_posts(request, posts),
     }
@@ -57,10 +57,7 @@ def category_posts(request, category_slug):
         slug=category_slug,
         is_published=True,
     )
-    posts = get_posts().filter(
-        publication_filter(),
-        category=category,
-    )
+    posts = get_posts(category.posts).filter(publication_filter())
     context = {
         'category': category,
         'page_obj': paginate_posts(request, posts),
@@ -80,11 +77,24 @@ def render_post_detail(request, post, form=None):
     return render(request, 'blog/detail.html', context)
 
 
+def get_visible_post(user, post_id):
+    message = f'Публикация с post_id={post_id} недоступна.'
+
+    try:
+        post = get_object_or_404(Post, pk=post_id)
+    except Http404 as error:
+        raise Http404(message) from error
+
+    if post.author_id != user.pk and not Post.objects.filter(
+        publication_filter(), pk=post_id,
+    ).exists():
+        raise Http404(message)
+
+    return post
+
+
 def post_detail(request, post_id):
-    post = get_object_or_404(
-        visible_posts(request.user),
-        pk=post_id,
-    )
+    post = get_visible_post(request.user, post_id)
     return render_post_detail(request, post)
 
 
@@ -128,44 +138,30 @@ def manage_post(request, post_id=None, delete=False):
         if request.user != post.author:
             return redirect('blog:post_detail', post_id=post_id)
 
-    if delete:
-        if request.method == 'POST':
-            post.delete()
-            return redirect(
-                'blog:profile',
-                username=request.user.username,
-            )
+    is_post = request.method == 'POST'
 
-        form = PostForm(instance=post)
+    if delete and is_post:
+        post.delete()
+        return redirect('blog:profile', username=request.user.username)
 
-    elif request.method == 'POST':
-        form = PostForm(
-            request.POST,
-            request.FILES,
-            instance=post,
-        )
+    form = PostForm(
+        request.POST if is_post else None,
+        request.FILES if is_post else None,
+        instance=post,
+    )
 
-        if form.is_valid():
-            saved_post = form.save(commit=False)
+    if not delete and form.is_valid():
+        saved_post = form.save(commit=False)
 
-            if post is None:
-                saved_post.author = request.user
+        if post is None:
+            saved_post.author = request.user
 
-            saved_post.save()
+        saved_post.save()
 
-            if post is None:
-                return redirect(
-                    'blog:profile',
-                    username=request.user.username,
-                )
+        if post is None:
+            return redirect('blog:profile', username=request.user.username)
 
-            return redirect(
-                'blog:post_detail',
-                post_id=saved_post.pk,
-            )
-
-    else:
-        form = PostForm(instance=post)
+        return redirect('blog:post_detail', post_id=saved_post.pk)
 
     return render(
         request,
@@ -177,10 +173,7 @@ def manage_post(request, post_id=None, delete=False):
 @login_required
 @require_POST
 def add_comment(request, post_id):
-    post = get_object_or_404(
-        visible_posts(request.user),
-        pk=post_id,
-    )
+    post = get_visible_post(request.user, post_id)
 
     form = CommentForm(request.POST)
 
@@ -200,11 +193,8 @@ def add_comment(request, post_id):
 
 @login_required
 def manage_comment(request, post_id, comment_id, delete=False):
-    comment = get_object_or_404(
-        Comment,
-        pk=comment_id,
-        post_id=post_id,
-    )
+    post = get_visible_post(request.user, post_id)
+    comment = get_object_or_404(post.comments, pk=comment_id)
 
     if request.user != comment.author:
         return redirect('blog:post_detail', post_id=post_id)
